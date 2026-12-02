@@ -6,7 +6,6 @@ import {
   ParseIntPipe,
   Patch,
   Post,
-  Put,
 } from '@nestjs/common';
 import { ProductService } from './product.service';
 import { ProductResponseDto } from './DTO/productResponseDto';

@@ -1,4 +1,4 @@
-import { Body, Controller, Post, Req, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Headers, Post, Req, UseGuards } from '@nestjs/common';
 import { CheckoutService } from './checkout.service';
 import { CheckOutDto } from './DTO/Checkout.dto';
 import { AuthGuard } from 'src/auth/auth.guard';
@@ -9,7 +9,13 @@ export class CheckoutController {
 
     @UseGuards(AuthGuard)
     @Post()
-    async createOrder(@Body() body:CheckOutDto, @Req() req:any){
-        return this.checkoutService.checkOut(body, req.user.id);
+    async createOrder(@Body() body:CheckOutDto, @Req() req:any, @Headers('Idempotency-Key') rawKey:string){
+
+        const idempotencyKey = rawKey?.trim()
+
+        if(!idempotencyKey){
+            throw new BadRequestException('Idempotency-Key header is required')
+        }
+        return this.checkoutService.checkOut(body, req.user.id, idempotencyKey);
     }
 }
