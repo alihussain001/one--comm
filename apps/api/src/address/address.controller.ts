@@ -22,7 +22,7 @@ export class AddressController {
   @UseGuards(AuthGuard)
   @Post()
   createAddress(@Body() body: CreateAddressDto, @Req() req: any) {
-    const authUserId: string = req.user.id;
+    const authUserId: string = req.user.authUserId;
 
     return this.addressService.createAddress(body, authUserId);
   }
@@ -30,7 +30,7 @@ export class AddressController {
   @UseGuards(AuthGuard)
   @Get(':id')
   async getAddressById(@Param('id', ParseIntPipe) id: number, @Req() req: any) {
-    return this.addressService.getAddressById(id, req.user.id);
+    return this.addressService.getAddressById(id, req.user.authUserId);
   }
 
   @UseGuards(AuthGuard)
@@ -40,13 +40,13 @@ export class AddressController {
     @Param('id', ParseIntPipe) id: number,
     @Req() req: any,
   ) {
-    return this.addressService.updateAddress(body, req.user.id, id);
+    return this.addressService.updateAddress(body, req.user.authUserId, id);
   }
 
   @UseGuards(AuthGuard)
   @Delete(':id')
   async deleteAddress(@Param('id', ParseIntPipe) id:number, @Req() req: any ){
-    return this.addressService.deleteAddress( req.user.id, id)
+    return this.addressService.deleteAddress( req.user.authUserId, id)
   }
 
 }

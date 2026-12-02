@@ -5,10 +5,11 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from 'src/prisma/prisma.service';
-import { Prisma } from 'generated/prisma/browser';
+import { Prisma } from 'generated/prisma/client';
 import { CheckOutItemDto } from './DTO/CheckoutItem.dto';
 import { CheckOutDto } from './DTO/Checkout.dto';
 import { randomBytes } from 'crypto';
+
 
 @Injectable()
 export class CheckoutService {
@@ -48,8 +49,28 @@ export class CheckoutService {
   }
 
   //   check-out
-  async checkOut(dto: CheckOutDto, userId: number) {
-    return this.prismaService.$transaction(async (tx) => {
+  async checkOut(dto: CheckOutDto, userId: number, idempotencyKey: string) {
+
+    const duplicateOrder = await this.prismaService.order.findUnique({
+      where: {
+        userId_idempotencyKey:{
+          userId,
+          idempotencyKey
+        }
+      },
+      include:{
+        orderItems: true,
+        address: true
+      }
+      
+    });
+
+    if (duplicateOrder) {
+      return { order: duplicateOrder, created: false };
+    }
+
+    try {
+      const createdOrder = await this.prismaService.$transaction(async (tx) => {
       // address validation
       const address = await tx.address.findFirst({
         where: {
@@ -133,6 +154,7 @@ export class CheckoutService {
           data:{
             orderNumber,
             userId,
+            idempotencyKey,
             paymentMethod: dto.paymentMethod,
             totalAmount,
             addressId: address.id,
@@ -148,6 +170,29 @@ export class CheckoutService {
         return order;
 
     });
+
+      return { order: createdOrder, created: true };
+    } catch (error) {
+      // A concurrent request may have created the same (userId, idempotencyKey)
+      // order between our pre-check and the insert. Return that existing order.
+      if ((error as { code?: string })?.code === 'P2002') {
+        const existingOrder = await this.prismaService.order.findUnique({
+          where:{
+            userId_idempotencyKey:{
+              userId,
+              idempotencyKey
+            },
+          },
+          include:{
+            orderItems: true,
+          },
+        });
+        if(existingOrder){
+          return { order: existingOrder, created: false };
+        }
+      }
+      throw error;
+    }
   }
 
   async generateOrderNumber(tx: Prisma.TransactionClient):Promise<string>{
