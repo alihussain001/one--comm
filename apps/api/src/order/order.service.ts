@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from 'src/prisma/prisma.service';
 
 @Injectable()
@@ -49,5 +49,24 @@ export class OrderService {
         totalPages: Math.ceil(total / limit),
       },
     };
+  }
+
+  async findMyOrderById(userId: number, orderId: number) {
+    // Scope by both id and userId so another user's order is never returned.
+    const order = await this.prismaService.order.findFirst({
+      where: { id: orderId, userId },
+      include: {
+        orderItems: true,
+        address: true,
+      },
+    });
+
+    // Same 404 whether the order does not exist or belongs to someone else,
+    // so the response never reveals that an order id exists.
+    if (!order) {
+      throw new NotFoundException('Order not found');
+    }
+
+    return order;
   }
 }

@@ -2,6 +2,8 @@ import {
   Body,
   Controller,
   Get,
+  Param,
+  ParseIntPipe,
   Post,
   Query,
   Req,
@@ -25,6 +27,16 @@ export class OrderController {
       query.page,
       query.limit,
     );
+  }
+
+  // Returns a single order only if it belongs to the authenticated customer.
+  @UseGuards(AuthGuard)
+  @Get(':id')
+  async getMyOrder(
+    @Req() req: any,
+    @Param('id', ParseIntPipe) id: number,
+  ) {
+    return this.orderService.findMyOrderById(req.user.id, id);
   }
 
   @Post('checkout')
