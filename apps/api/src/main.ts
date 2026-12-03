@@ -9,6 +9,7 @@ async function bootstrap() {
   app.useGlobalPipes(new ValidationPipe({
     whitelist: true,
     forbidNonWhitelisted: true,
+    transform: true,
   }));
   app.enableCors({
     origin: process.env.WEB_ORIGIN ?? 'http://localhost:5173',
