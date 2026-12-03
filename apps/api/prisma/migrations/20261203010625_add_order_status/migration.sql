@@ -1,0 +1,6 @@
+-- CreateEnum
+CREATE TYPE "OrderStatus" AS ENUM ('PENDING', 'CONFIRMED', 'SHIPPED', 'DELIVERED', 'CANCELLED');
+
+-- AlterTable
+ALTER TABLE "Order" ADD COLUMN     "isDuplicate" BOOLEAN NOT NULL DEFAULT false,
+ADD COLUMN     "status" "OrderStatus" NOT NULL DEFAULT 'PENDING';

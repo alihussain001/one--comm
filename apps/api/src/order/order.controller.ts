@@ -2,6 +2,8 @@ import {
   Body,
   Controller,
   Get,
+  HttpCode,
+  HttpStatus,
   Param,
   ParseIntPipe,
   Post,
@@ -37,6 +39,17 @@ export class OrderController {
     @Param('id', ParseIntPipe) id: number,
   ) {
     return this.orderService.findMyOrderById(req.user.id, id);
+  }
+
+  // Cancels a PENDING order owned by the authenticated customer and restocks it.
+  @UseGuards(AuthGuard)
+  @Post(':id/cancel')
+  @HttpCode(HttpStatus.OK)
+  async cancelMyOrder(
+    @Req() req: any,
+    @Param('id', ParseIntPipe) id: number,
+  ) {
+    return this.orderService.cancelMyOrder(req.user.id, id);
   }
 
   @Post('checkout')

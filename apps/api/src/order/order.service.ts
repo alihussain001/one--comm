@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { PrismaService } from 'src/prisma/prisma.service';
 
 @Injectable()
@@ -22,6 +26,7 @@ export class OrderService {
           id: true,
           orderNumber: true,
           paymentMethod: true,
+          status: true,
           totalAmount: true,
           addressId: true,
           createdAt: true,
@@ -68,5 +73,50 @@ export class OrderService {
     }
 
     return order;
+  }
+
+  async cancelMyOrder(userId: number, orderId: number) {
+    return this.prismaService.$transaction(async (tx) => {
+      // Conditional transition: only cancels when the order is both owned by
+      // this user and still PENDING. Guards against double-cancel races.
+      const result = await tx.order.updateMany({
+        where: { id: orderId, userId, status: 'PENDING' },
+        data: { status: 'CANCELLED' },
+      });
+
+      if (result.count === 0) {
+        const owned = await tx.order.findFirst({
+          where: { id: orderId, userId },
+          select: { id: true },
+        });
+
+        // Missing and not-yours stay indistinguishable, so we never reveal
+        // whether another customer's order id exists.
+        if (!owned) {
+          throw new NotFoundException('Order not found');
+        }
+
+        // It exists and belongs to the user, so it must not be PENDING.
+        throw new ConflictException('Only pending orders can be cancelled');
+      }
+
+      // Compensating operation: return the reserved stock for every item.
+      const items = await tx.orderItem.findMany({
+        where: { orderId },
+        select: { productId: true, quantity: true },
+      });
+
+      for (const item of items) {
+        await tx.product.update({
+          where: { id: item.productId },
+          data: { stock: { increment: item.quantity } },
+        });
+      }
+
+      return tx.order.findUnique({
+        where: { id: orderId },
+        include: { orderItems: true, address: true },
+      });
+    });
   }
 }
